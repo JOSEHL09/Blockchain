@@ -1,0 +1,30 @@
+name: AWS laboratory integration
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    environment: research-lab
+    env:
+      CENTRAL_BASE_URL: ${{ vars.CENTRAL_BASE_URL }}
+      CHAIN_BASE_URL: ${{ vars.CHAIN_BASE_URL }}
+      LAB_TOKEN: ${{ secrets.LAB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: |
+          test -n "$CENTRAL_BASE_URL" && test -n "$CHAIN_BASE_URL" && test -n "$LAB_TOKEN"
+          test "$CENTRAL_BASE_URL" != "$CHAIN_BASE_URL"
+          [[ "$CENTRAL_BASE_URL" == https://* && "$CHAIN_BASE_URL" == https://* ]]
+      - run: python scripts/01_preparar_dataset.py --records 5000
+      - run: python scripts/02_ejecutar_pruebas.py --mode http --confirm-lab
+      - run: python scripts/03_generar_reporte.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: laboratory-results
+          path: reports/

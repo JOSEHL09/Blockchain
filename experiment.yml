@@ -1,0 +1,23 @@
+name: Experimental instruments
+on: [workflow_dispatch, push]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python scripts/01_preparar_dataset.py --records 100
+      - run: |
+          python manage.py runserver 127.0.0.1:8000 --noreload > /tmp/lab.log 2>&1 &
+          for i in {1..30}; do curl -s http://127.0.0.1:8000/central/reset/ && break; sleep 1; done
+          python scripts/02_ejecutar_pruebas.py --mode http --repetitions 1 --security-tests 10 --integrity-tests 10 --confirm-lab
+      - run: python scripts/03_generar_reporte.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-emulator-results
+          path: reports/
