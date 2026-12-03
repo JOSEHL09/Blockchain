@@ -26,6 +26,33 @@ flowchart TD
 
 El laboratorio es un emulador local de una cadena hash, no una blockchain distribuida. No implementa consenso, nodos ni contratos inteligentes. El modelo centralizado no incorpora verificación de integridad independiente; esta elección limita la comparación. Ambos usan el mismo control de acceso HTTP. Los resultados no demuestran superioridad de blockchain real.
 
+## Estructura del repositorio
+
+```text
+Blockchain/
+├── .github/workflows/   # Automatización local y AWS
+├── scripts/            # Tres instrumentos de investigación
+├── lab/                # Backend Django y almacenamiento SQLite
+├── data/               # Entradas y resultados (no versionados)
+│   ├── raw/
+│   ├── processed/
+│   └── results/
+├── reports/            # Excel, CSV y gráficos generados
+├── docs/               # Documentación técnica
+├── manage.py
+├── requirements.txt
+├── .env.example
+├── .gitignore
+└── README.md
+```
+
+- [Instrumento 01](scripts/01_preparar_dataset.py)
+- [Instrumento 02](scripts/02_ejecutar_pruebas.py)
+- [Instrumento 03](scripts/03_generar_reporte.py)
+- [Alcance y limitaciones](docs/alcance.md)
+
+El archivo `.env.example` es una referencia de configuración; el código lee variables del entorno del sistema, no carga automáticamente un archivo `.env`.
+
 ## Instalación
 Python 3.11 o 3.12. Desde la raíz:
 
@@ -53,6 +80,83 @@ El modo local (`--mode local`) evita HTTP y no evalúa acceso; permite comprobar
 
 ## Instrumentos
 01 genera o importa JSON sintético (`--source`), limpia, deduplica y exporta dataset y calidad. 02 registra, consulta, actualiza y prueba acceso sin token y alteraciones controladas. 03 calcula latencia media, P95, TPS funcional, bloqueo y detección, por repetición y promedio de repeticiones; exporta CSV, Excel y PNG. TPS incluye consultas y escrituras, no equivale a TPS de consenso. Las diferencias de tasas se expresan en puntos porcentuales. No se mide capacidad concurrente ni falsos positivos.
+
+## Diagramas funcionales de los instrumentos
+
+Los siguientes diagramas describen el comportamiento del código incluido, no resultados experimentales.
+
+### Instrumento 01 — Preparación del dataset
+
+`01_preparar_dataset.py`
+
+Genera o importa registros JSON, valida los campos, elimina duplicados y comprueba la cantidad solicitada.
+
+```mermaid
+flowchart TD
+ A([Inicio]) --> B{¿JSON de entrada?}
+ B -- Sí --> C[Importar registros]
+ B -- No --> D[Generar 5000 registros sintéticos]
+ C --> E[Normalizar y validar campos]
+ D --> E
+ E --> F[Eliminar duplicados y registros inválidos]
+ F --> G[Exportar dataset.json y quality.json]
+ G --> H{¿Cantidad válida esperada?}
+ H -- Sí --> I([Dataset listo])
+ H -- No --> J([Corregir entrada y repetir])
+```
+
+### Instrumento 02 — Ejecución experimental
+
+`02_ejecutar_pruebas.py`
+
+Ejecuta operaciones equivalentes en los dos modelos y registra tiempos y resultados. El acceso sin token solo se evalúa en modo HTTP.
+
+```mermaid
+flowchart TD
+ A([Inicio]) --> B[Leer dataset.json y parámetros]
+ B --> C{¿Laboratorio confirmado y parámetros válidos?}
+ C -- No --> X([Detener y corregir])
+ C -- Sí --> D[Seleccionar modo local o HTTP]
+ D --> E[Reiniciar entorno centralizado]
+ D --> F[Reiniciar entorno con cadena hash]
+ E --> G[Registro, consulta y actualización]
+ F --> G
+ G --> H[Evaluar acceso sin token en HTTP]
+ H --> I[Introducir alteraciones y verificar integridad]
+ I --> J{¿Repeticiones completas?}
+ J -- No --> D
+ J -- Sí --> K[Exportar operaciones.csv, escenarios.csv y metadata.json]
+ K --> L([Resultados disponibles])
+```
+
+### Instrumento 03 — Consolidación y reportes
+
+`03_generar_reporte.py`
+
+Calcula indicadores por repetición y arquitectura, compara sus promedios y exporta reportes. Omite el gráfico de bloqueo si no existen mediciones de acceso.
+
+```mermaid
+flowchart TD
+ A([Inicio]) --> B[Leer CSV y metadata.json]
+ B --> C[Agrupar por arquitectura y repetición]
+ C --> D[Calcular latencia media, P95 y TPS]
+ C --> E[Calcular bloqueo y detección]
+ D --> F[Consolidar promedios y diferencias]
+ E --> F
+ F --> G[Exportar reporte.xlsx y resumen.csv]
+ F --> H[Generar gráficos PNG con datos disponibles]
+ G --> I([Reportes listos])
+ H --> I
+```
+
+### Flujo integrado
+
+```mermaid
+flowchart LR
+ A[01 · Preparar datos] -->|JSON| B[02 · Ejecutar pruebas]
+ B -->|CSV y metadatos| C[03 · Consolidar resultados]
+ C --> D[Excel y gráficos PNG]
+```
 
 ## AWS: arquitectura objetivo, no desplegada
 ```mermaid
